@@ -1,8 +1,11 @@
 # api/main.py
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from core.config import get_settings, ensure_output_dirs
 from core.llm import check_llm_connection
@@ -54,3 +57,12 @@ app.add_middleware(
 )
 
 app.include_router(router, prefix="/api/v1")
+
+# Serve React frontend (built via `npm run build`)
+_frontend_dist = Path(__file__).parent.parent / "frontend" / "dist"
+if _frontend_dist.exists():
+    app.mount("/assets", StaticFiles(directory=_frontend_dist / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(_full_path: str = ""):
+        return FileResponse(_frontend_dist / "index.html")
